@@ -1,0 +1,14 @@
+# Build output
+/build/
+/dist/
+
+# Python
+/.venv/
+__pycache__/
+*.py[cod]
+
+# Local editor settings
+.idea/
+.vscode/
+*.suo
+*.user
