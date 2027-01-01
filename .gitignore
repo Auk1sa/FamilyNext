@@ -1,0 +1,16 @@
+# Rust build output
+/target
+/dist
+
+# 本机 cargo 镜像配置（模板见 .cargo/config.toml.example）
+/.cargo/config.toml
+
+# 构建时从载荷复制到加载器的内嵌 DLL
+/crates/loader/payload
+
+# 本地生成的图标（仓库以文本 app.ico.b64 提交）
+/crates/loader/assets/app.ico
+
+# 其它
+*.pdb
+*.log

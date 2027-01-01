@@ -1,0 +1,101 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Build payload
+        run: cargo build --release -p familynext-payload
+
+      - name: Stage payload for embedding
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force crates\loader\payload | Out-Null
+          Copy-Item target\release\FamilyNext.dll crates\loader\payload\FamilyNext.dll
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --release -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --release
+
+      - name: Build loader
+        run: cargo build --release -p familynext
+
+      - name: Package and verify
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target\release\FamilyNext.exe dist\FamilyNext.exe
+          Copy-Item target\release\FamilyNext.dll dist\FamilyNext.dll
+          ./scripts/verify.ps1 -Exe dist\FamilyNext.exe -Dll crates\loader\payload\FamilyNext.dll
+          $exeSha = (Get-FileHash dist\FamilyNext.exe -Algorithm SHA256).Hash
+          $dllSha = (Get-FileHash dist\FamilyNext.dll -Algorithm SHA256).Hash
+          "EXE_SHA256=$exeSha`nDLL_SHA256=$dllSha" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FamilyNext
+          path: |
+            dist/FamilyNext.exe
+            dist/FamilyNext.dll
+          if-no-files-found: error
+
+      - name: Ensure release for workspace version
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $raw = Get-Content Cargo.toml -Raw
+          $ver = ([regex]::Match($raw, '(?m)^version\s*=\s*"([^"]+)"')).Groups[1].Value
+          if (-not $ver) { throw 'cannot read workspace version from Cargo.toml' }
+          $tag = "v$ver"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "release $tag already exists, skip"
+            exit 0
+          }
+          $notes = ".github/release-notes/$tag.md"
+          if (Test-Path $notes) {
+            gh release create $tag dist\FamilyNext.exe dist\FamilyNext.dll --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "FamilyNext $tag" --notes-file $notes --latest
+          } else {
+            gh release create $tag dist\FamilyNext.exe dist\FamilyNext.dll --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "FamilyNext $tag" --generate-notes --latest
+          }
+
+      - name: Publish release from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/FamilyNext.exe
+            dist/FamilyNext.dll
+          generate_release_notes: true

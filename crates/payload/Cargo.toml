@@ -1,0 +1,39 @@
+[package]
+name = "familynext-payload"
+description = "FamilyNext injection payload — Steam family-sharing unlock kernel"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "FamilyNext"
+crate-type = ["cdylib"]
+
+[dependencies]
+# x64 指令解码 / 重定位编码：只取需要的 feature，避免拉入汇编格式化器等无用组件
+iced-x86 = { version = "=1.23.0", default-features = false, features = [
+    "std",
+    "decoder",
+    "encoder",
+    "block_encoder",
+    "instr_info",
+] }
+
+[dependencies.windows]
+version = "=0.52.0"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+]

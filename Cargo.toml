@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/payload", "crates/loader"]
+default-members = ["crates/payload", "crates/loader"]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+authors = ["Auk1sa"]
+repository = "https://github.com/Auk1sa/FamilyNext"
+license = "MIT"
+
+# 载荷依赖 unwind：后台线程（初始化 / 管道服务）用 catch_unwind 隔离 panic，
+# 单个线程异常不会拖垮宿主 Steam 进程。
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = "symbols"
+panic = "unwind"
+
+[profile.dev.package."*"]
+opt-level = 2

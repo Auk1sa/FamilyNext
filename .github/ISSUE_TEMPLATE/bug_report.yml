@@ -1,0 +1,48 @@
+name: 问题反馈
+description: 报告 Bug 或兼容性问题（请附带日志）
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        提交前请先阅读 README 的「日志与排错」章节，并准备好 `%LOCALAPPDATA%\FamilyNext\FamilyNext.log`。
+  - type: input
+    id: version
+    attributes:
+      label: 版本
+      description: FamilyNext.exe 的版本号（界面右上角徽标或文件属性）
+      placeholder: "v2.0.0"
+    validations:
+      required: true
+  - type: input
+    id: steam_build
+    attributes:
+      label: Steam 版本 / 构建时间
+      description: Steam 设置 → 关于 中的客户端版本与构建时间
+    validations:
+      required: true
+  - type: textarea
+    id: symptom
+    attributes:
+      label: 现象与复现步骤
+      description: 做了什么、期望什么、实际发生了什么；若有弹窗或闪退请写原文
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: 日志
+      description: 粘贴 `FamilyNext.log` 末尾相关内容；若设置了 `FAMILYNEXT_LOG` 请一并附上载荷日志
+      render: text
+  - type: input
+    id: hooks
+    attributes:
+      label: 钩子状态
+      description: 日志里的 `钩子 check=… family=… spawn=…` 那行，或附上载荷日志中的 `钩子状态:` 行
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 确认项
+      options:
+        - label: 已关闭其它解锁 / Hook 工具后单独复现过（或确认只在共存时出现）
+        - label: 已确认本工具与 Steam 同为普通权限（或同为管理员）
