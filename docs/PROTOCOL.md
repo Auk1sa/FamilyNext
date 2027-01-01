@@ -114,6 +114,13 @@
 | `ModulePollMs` | `1` | 等待 `RequireModule` 出现的自旋间隔（毫秒） |
 | `LateInjectWarnMs` | `15000` | 首次看到进程时模块已在，且进程已运行超过该值 → 判定「迟到注入」 |
 | `AutoRestartOnLateInject` | `false` | 迟到注入后自动重启 Steam |
+| `Language` | `auto` | 加载器界面与日志语言：`auto` 跟随系统 UI 语言（中文系统用中文，其余用英文）；`zh` / `en` 强制指定。优先级低于环境变量 `FAMILYNEXT_LANG` |
+
+加载器环境变量（只影响加载器自身，不会传给 Steam 进程）：
+
+| 变量 | 说明 |
+|---|---|
+| `FAMILYNEXT_LANG` | 界面与日志语言覆盖：`zh` / `zh-CN` / `en` / `en-US`（`auto` 视为不覆盖）；优先级高于 `config.ini` 的 `Language` 与系统 UI 语言 |
 
 命令行参数：
 

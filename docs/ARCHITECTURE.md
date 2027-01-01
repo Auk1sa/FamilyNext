@@ -115,6 +115,7 @@ DllMain(DLL_PROCESS_ATTACH)
  ├─ --set-cfg n：写 / 删 steam.cfg 后退出
  ├─ 创建数据目录 %LOCALAPPDATA%\FamilyNext，写 app.ico
  ├─ config::load(config.ini)（缺失时写默认模板）
+ ├─ i18n::init(cfg.language)（FAMILYNEXT_LANG > config.ini Language > 系统 UI 语言）
  ├─ 单实例互斥量 Global\FamilyNext（已存在则提示并退出）
  ├─ steam::ensure_registry_state()  补全 HKCU\Software\FamilyNextUnlocker 默认值
  ├─ cleanup_alt_dlls()              清理历史回退名 DLL
@@ -157,13 +158,14 @@ watcher_loop（每 ProcessPollMs 枚举）
 | 文件 | 职责 |
 |---|---|
 | `config.rs` | `Config` 结构体、INI 读写、范围夹取、`save_inject_enabled`；`ReadyPipe` 非法值回写 |
+| `i18n.rs` | 中英双语：`tr!` / `trf!` 宏与当前语言选择；`init` 按「`FAMILYNEXT_LANG` > `Language` > `GetUserDefaultUILanguage`」决定语言（中文系统中文，其余英文） |
 | `steam.rs` | Steam 路径发现（注册表 / 运行中进程 / 常见目录）、`-shutdown` 重启、`steam.cfg` 读写、开机自启（HKCU Run）、`ensure_registry_state` |
 | `sys.rs` | 进程快照、PEB 模块枚举、`process_create_time`、路径归一化、管理员判断 |
 | `logger.rs` | 内存环形日志（供 UI 拉取）+ 文件追加；`log!` 宏同时刷新 UI |
 | `ui.rs` | cpui 即时模式界面：状态条、三个开关卡片、日志面板、「重启 Steam / 打开日志」按钮 |
 | `tray.rs` | 原生托盘图标与菜单（显示主界面 / 打开日志 / 退出） |
 | `icon.rs` | ICO 解码：窗口图标（`cpui::Bitmap::from_png`）与托盘图标（`LoadImageW`） |
-| `app.rs` | 全局 `App` 单例、`HookState` 状态枚举及中文标签 |
+| `app.rs` | 全局 `App` 单例、`HookState` 状态枚举及本地化标签（`tr!` / `trf!`） |
 
 ---
 

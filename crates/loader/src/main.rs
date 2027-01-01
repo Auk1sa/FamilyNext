@@ -7,6 +7,7 @@
 
 mod app;
 mod config;
+mod i18n;
 mod icon;
 mod inject;
 mod logger;
@@ -69,7 +70,12 @@ fn release_dll(dir: &Path, embedded: &[u8]) -> Result<String, String> {
                 h ^ u64::from_le_bytes(c.try_into().unwrap_or([0; 8]))
             });
             let alt = dir.join(format!("FamilyNext.{:016X}.dll", hash));
-            std::fs::write(&alt, embedded).map_err(|e2| format!("释放 DLL 失败：{e} / {e2}"))?;
+            std::fs::write(&alt, embedded).map_err(|e2| {
+                trf!(
+                    "释放 DLL 失败：{e} / {e2}",
+                    "Failed to extract DLL: {e} / {e2}"
+                )
+            })?;
             Ok(alt.to_string_lossy().into_owned())
         }
     }
@@ -128,6 +134,7 @@ fn main() {
     }
     let cfg_path = dir.join("config.ini");
     let cfg = config::load(&cfg_path);
+    i18n::init(&cfg.language);
 
     // 提权辅助实例：只写/删 steam.cfg 就退出
     if let Some(v) = set_cfg {
@@ -145,7 +152,13 @@ fn main() {
     );
     if already {
         if !startup {
-            message_box_str("Family Next 已经在运行了（看系统托盘）", MB_ICONINFORMATION);
+            message_box_str(
+                tr!(
+                    "Family Next 已经在运行了（看系统托盘）",
+                    "Family Next is already running (check the system tray)"
+                ),
+                MB_ICONINFORMATION,
+            );
         }
         return;
     }
@@ -164,7 +177,10 @@ fn main() {
         }
     };
     let Some(dll_path) = dll_path else {
-        message_box_str("内置 DLL 释放失败", MB_ICONERROR);
+        message_box_str(
+            tr!("内置 DLL 释放失败", "Failed to extract the embedded DLL"),
+            MB_ICONERROR,
+        );
         return;
     };
 
@@ -181,13 +197,16 @@ fn main() {
         return;
     }
 
-    log!("Family Next {} 已启动", APP_VER);
+    log!(
+        "{}",
+        trf!("Family Next {} 已启动", "Family Next {} started", APP_VER)
+    );
 
     watcher::spawn_watcher();
 
     if cfg.launch_steam && !watcher::steam_running() {
         if let Some(exe) = steam::query_steam_exe(&cfg) {
-            log!("启动 Steam");
+            log!("{}", tr!("启动 Steam", "Launching Steam"));
             steam::launch_steam(&exe);
         }
     }
@@ -196,7 +215,10 @@ fn main() {
     tray::spawn(tx);
 
     if let Err(e) = ui::run_app(startup, rx) {
-        log!("界面异常退出：{e}");
+        log!(
+            "{}",
+            trf!("界面异常退出：{e}", "UI exited unexpectedly: {e}")
+        );
     }
     app::app().stop.store(true, Ordering::SeqCst);
 }

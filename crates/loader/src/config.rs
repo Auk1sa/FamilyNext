@@ -28,6 +28,8 @@ pub struct Config {
     pub late_inject_warn_ms: u64,
     /// 迟到注入后自动重启 Steam（默认关：只在日志/状态里提示）
     pub auto_restart_on_late_inject: bool,
+    /// 界面语言：`auto`（跟随系统）/ `zh` / `en`
+    pub language: String,
 }
 
 impl Default for Config {
@@ -51,6 +53,7 @@ impl Default for Config {
             module_poll_ms: 1,
             late_inject_warn_ms: 15_000,
             auto_restart_on_late_inject: false,
+            language: "auto".into(),
         }
     }
 }
@@ -81,7 +84,49 @@ ModulePollMs=1\r\n\
 ; 首次看到进程时模块已加载、且进程已运行超过该毫秒数 → 判定为迟到注入并提示重启 Steam\r\n\
 LateInjectWarnMs=15000\r\n\
 ; 迟到注入后自动重启 Steam\r\n\
-AutoRestartOnLateInject=false\r\n";
+AutoRestartOnLateInject=false\r\n\
+; 界面语言：auto（跟随系统）/ zh / en\r\n\
+Language=auto\r\n";
+
+/// 英文版默认配置模板（界面语言为英文时写入）。
+pub const DEFAULT_TEMPLATE_EN: &str = "[General]\r\n\
+; Minimum milliseconds to wait after the process starts before injecting. Ignored when RequireModule is set\r\n\
+DelayMs=2000\r\n\
+; Poll interval (ms). Idle interval when unlocking is off; process discovery interval is ProcessPollMs\r\n\
+PollMs=300\r\n\
+InjectExisting=true\r\n\
+LaunchSteamOnStart=false\r\n\
+SteamPath=\r\n\
+InjectEnabled=true\r\n\
+; Modules that must be loaded in the target process before injecting (comma separated); empty = do not wait\r\n\
+RequireModule=steamclient64.dll\r\n\
+; Readiness signal after injection: the DLL creates this pipe\r\n\
+ReadyPipe=\\\\.\\pipe\\FamilyNextUnlocker\r\n\
+ReadyTimeoutMs=8000\r\n\
+AutoEnableProtection=true\r\n\
+ShutdownTimeoutMs=20000\r\n\
+ForceKillSteam=false\r\n\
+Targets=steam.exe\r\n\
+DllOverride=\r\n\
+; Poll interval for discovering new steam.exe processes (ms)\r\n\
+ProcessPollMs=30\r\n\
+; Spin interval while waiting for RequireModule (ms)\r\n\
+ModulePollMs=1\r\n\
+; Module already loaded on first sight and process running longer than this (ms) → late injection, prompt to restart Steam\r\n\
+LateInjectWarnMs=15000\r\n\
+; Restart Steam automatically after late injection\r\n\
+AutoRestartOnLateInject=false\r\n\
+; UI language: auto (follow system) / zh / en\r\n\
+Language=auto\r\n";
+
+/// 当前界面语言对应的默认配置模板。
+pub fn default_template() -> &'static str {
+    if crate::i18n::is_en() {
+        DEFAULT_TEMPLATE_EN
+    } else {
+        DEFAULT_TEMPLATE
+    }
+}
 
 fn get_bool(v: &str, def: bool) -> bool {
     let l = v.trim().to_lowercase();
@@ -123,7 +168,7 @@ impl Config {
 
 pub fn load(path: &Path) -> Config {
     if !path.is_file() {
-        let _ = fs::write(path, DEFAULT_TEMPLATE);
+        let _ = fs::write(path, default_template());
     }
     let mut c = Config::default();
     let raw = match fs::read(path) {
@@ -172,6 +217,9 @@ pub fn load(path: &Path) -> Config {
             "modulepollms" => c.module_poll_ms = get_u64(&v, 1),
             "lateinjectwarnms" => c.late_inject_warn_ms = get_u64(&v, 15_000),
             "autorestartonlateinject" => c.auto_restart_on_late_inject = get_bool(&v, false),
+            "language" => {
+                c.language = if v.is_empty() { "auto".into() } else { v };
+            }
             _ => {}
         }
     }
@@ -282,6 +330,20 @@ mod tests {
         assert_eq!(c.ready_pipe, r"\\.\pipe\FamilyNextUnlocker");
         assert_eq!(fs::read(&p).unwrap(), before, "合法配置不应被改写");
         let _ = fs::remove_file(&p);
+    }
+
+    #[test]
+    fn language_key_is_parsed_and_defaulted() {
+        let p = temp_ini("lang");
+        fs::write(&p, "[General]\r\nLanguage=en\r\n").unwrap();
+        assert_eq!(load(&p).language, "en");
+        let p2 = temp_ini("lang-default");
+        let c = load(&p2);
+        assert_eq!(c.language, "auto");
+        let written = fs::read_to_string(&p2).unwrap();
+        assert!(written.contains("Language=auto"), "{written}");
+        let _ = fs::remove_file(&p);
+        let _ = fs::remove_file(&p2);
     }
 
     #[test]

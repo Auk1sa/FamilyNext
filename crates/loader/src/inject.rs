@@ -23,6 +23,7 @@ use windows::Win32::System::Threading::{
 };
 
 use crate::sys::{file_exists, module_base, pcwstr, to_wide};
+use crate::{tr, trf};
 
 /// 最近一次 Win32 错误码（0 = 无错误）
 pub fn last_error() -> u32 {
@@ -35,7 +36,7 @@ pub fn last_error() -> u32 {
 /// 返回 LoadLibrary 的退出码（HMODULE 低 32 位）
 pub fn inject_dll(pid: u32, dll_path: &str) -> Result<u32, String> {
     if !file_exists(dll_path) {
-        return Err("DLL 不存在".into());
+        return Err(tr!("DLL 不存在", "DLL not found").into());
     }
     let hp = unsafe {
         OpenProcess(
@@ -50,9 +51,17 @@ pub fn inject_dll(pid: u32, dll_path: &str) -> Result<u32, String> {
     }
     .map_err(|e| {
         if e.code() == ERROR_ACCESS_DENIED.to_hresult() {
-            "打开进程被拒绝（权限不足，可能需要以管理员身份运行）".to_string()
+            tr!(
+                "打开进程被拒绝（权限不足，可能需要以管理员身份运行）",
+                "OpenProcess was denied (insufficient privileges; try running as administrator)",
+            )
+            .to_string()
         } else {
-            format!("OpenProcess 失败 {}", e.code().0 as u32 & 0xFFFF)
+            trf!(
+                "OpenProcess 失败 {}",
+                "OpenProcess failed ({})",
+                e.code().0 as u32 & 0xFFFF
+            )
         }
     })?;
 
@@ -69,21 +78,35 @@ unsafe fn inject_with_handle(
     dll_path: &str,
 ) -> Result<u32, String> {
     // 本地 LoadLibraryW 地址 + 远程 kernel32 基址差 → 远程 LoadLibraryW
-    let local_k32 = GetModuleHandleW(w!("kernel32.dll"))
-        .map_err(|e| format!("GetModuleHandleW(kernel32) 失败 {e}"))?;
-    let local_load =
-        GetProcAddress(local_k32, s!("LoadLibraryW")).ok_or("GetProcAddress(LoadLibraryW) 失败")?;
-    let remote_base = module_base(pid, "kernel32.dll").ok_or("无法获取目标进程 kernel32 基址")?;
+    let local_k32 = GetModuleHandleW(w!("kernel32.dll")).map_err(|e| {
+        trf!(
+            "GetModuleHandleW(kernel32) 失败 {e}",
+            "GetModuleHandleW(kernel32) failed: {e}"
+        )
+    })?;
+    let local_load = GetProcAddress(local_k32, s!("LoadLibraryW")).ok_or(tr!(
+        "GetProcAddress(LoadLibraryW) 失败",
+        "GetProcAddress(LoadLibraryW) failed"
+    ))?;
+    let remote_base = module_base(pid, "kernel32.dll").ok_or(tr!(
+        "无法获取目标进程 kernel32 基址",
+        "Cannot get the kernel32 base address in the target process"
+    ))?;
     let start_addr = local_load as usize + (remote_base - local_k32.0 as usize);
 
     let wide = to_wide(dll_path);
     let bytes = wide.len() * 2;
     let remote = VirtualAllocEx(hp, None, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if remote.is_null() {
-        return Err(format!("VirtualAllocEx 失败 {}", last_error()));
+        return Err(trf!(
+            "VirtualAllocEx 失败 {}",
+            "VirtualAllocEx failed ({})",
+            last_error()
+        ));
     }
 
-    let mut ok = Err::<u32, String>("WriteProcessMemory 失败".into());
+    let mut ok =
+        Err::<u32, String>(tr!("WriteProcessMemory 失败", "WriteProcessMemory failed").into());
     let w = windows::Win32::System::Diagnostics::Debug::WriteProcessMemory(
         hp,
         remote,
@@ -111,14 +134,19 @@ unsafe fn inject_with_handle(
                 let _ = GetExitCodeThread(th, &mut code);
                 let _ = CloseHandle(th);
                 if code == 0 {
-                    ok = Err("DLL 在目标进程内加载失败（位数不匹配或缺依赖）".into());
+                    ok = Err(tr!(
+                        "DLL 在目标进程内加载失败（位数不匹配或缺依赖）",
+                        "DLL failed to load in the target process (bitness mismatch or missing dependency)"
+                    )
+                    .into());
                 } else {
                     ok = Ok(code);
                 }
             }
             Err(e) => {
-                ok = Err(format!(
+                ok = Err(trf!(
                     "CreateRemoteThread 失败 {}",
+                    "CreateRemoteThread failed ({})",
                     e.code().0 as u32 & 0xFFFF
                 ))
             }
@@ -266,7 +294,7 @@ pub fn ensure_protection(full: &str, auto_enable: bool) -> String {
     let st = match pipe_call(full, "GET_STATUS", "1", 1500) {
         Some(s) if !s.is_empty() => s,
         _ => {
-            crate::log!("状态无应答");
+            crate::log!("{}", tr!("状态无应答", "No response to status query"));
             return String::new();
         }
     };
@@ -274,22 +302,37 @@ pub fn ensure_protection(full: &str, auto_enable: bool) -> String {
         return st;
     }
     if !auto_enable {
-        crate::log!("保护是关闭的（AutoEnableProtection=false，未自动开启）");
+        crate::log!(
+            "{}",
+            tr!(
+                "保护是关闭的（AutoEnableProtection=false，未自动开启）",
+                "Protection is off (AutoEnableProtection=false, not enabled automatically)"
+            )
+        );
         return st;
     }
     match pipe_call(full, "SET_PROTECTION", "1", 1500) {
         Some(r) if !r.is_empty() => {
             let again = pipe_call(full, "GET_STATUS", "1", 1500).unwrap_or_default();
             if again.contains("protection=1") {
-                crate::log!("已开启保护");
+                crate::log!("{}", tr!("已开启保护", "Protection enabled"));
                 again
             } else {
-                crate::log!("开启保护未确认（应答：{r}）");
+                crate::log!(
+                    "{}",
+                    trf!(
+                        "开启保护未确认（应答：{r}）",
+                        "Protection enable not confirmed (reply: {r})"
+                    )
+                );
                 again
             }
         }
         _ => {
-            crate::log!("开启保护无应答");
+            crate::log!(
+                "{}",
+                tr!("开启保护无应答", "No response to enabling protection")
+            );
             st
         }
     }

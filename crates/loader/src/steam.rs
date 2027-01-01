@@ -26,6 +26,7 @@ use windows::Win32::UI::WindowsAndMessaging::{GetShellWindow, GetWindowThreadPro
 
 use crate::app::{app, HookState};
 use crate::sys::{exe_path, file_exists, is_admin, normalize_path, to_wide};
+use crate::{tr, trf};
 
 // userenv.dll（windows 0.52 未绑定）
 #[link(name = "userenv")]
@@ -132,7 +133,10 @@ pub fn ensure_registry_state(force_protection: bool) {
         }
     });
     if !added.is_empty() {
-        crate::log!("初始化 DLL 状态:{}", added);
+        crate::log!(
+            "{}",
+            trf!("初始化 DLL 状态:{}", "Initialized DLL state:{}", added)
+        );
     }
 }
 
@@ -170,10 +174,16 @@ pub fn set_autostart(on: bool) {
                     w.len() * 2,
                 )),
             );
-            crate::log!("随 Steam 启动：已开启");
+            crate::log!(
+                "{}",
+                tr!("随 Steam 启动：已开启", "Launch with Steam: enabled")
+            );
         } else {
             let _ = RegDeleteValueW(k, PCWSTR(to_wide(APP_ID).as_ptr()));
-            crate::log!("随 Steam 启动：已关闭");
+            crate::log!(
+                "{}",
+                tr!("随 Steam 启动：已关闭", "Launch with Steam: disabled")
+            );
         }
     });
 }
@@ -409,15 +419,27 @@ pub fn spawn_restart() {
 pub fn restart_blocking() {
     let cfg = app().cfg();
     let Some(exe) = query_steam_exe(&cfg) else {
-        crate::log!("找不到 steam.exe（config.ini 可填 SteamPath）");
+        crate::log!(
+            "{}",
+            tr!(
+                "找不到 steam.exe（config.ini 可填 SteamPath）",
+                "steam.exe not found (set SteamPath in config.ini)"
+            )
+        );
         return;
     };
     if crate::watcher::pids_for_image(&exe).is_empty() {
-        crate::log!("Steam 没在运行，直接启动");
+        crate::log!(
+            "{}",
+            tr!(
+                "Steam 没在运行，直接启动",
+                "Steam is not running; launching it"
+            )
+        );
         launch_steam(&exe);
         return;
     }
-    crate::log!("正在重启 Steam…");
+    crate::log!("{}", tr!("正在重启 Steam…", "Restarting Steam…"));
 
     let cmd = format!("\"{exe}\" -shutdown");
     let mut sent = false;
@@ -469,7 +491,13 @@ pub fn restart_blocking() {
     let rest = crate::watcher::pids_for_image(&exe);
     if !rest.is_empty() {
         if !cfg.force_kill_steam {
-            crate::log!("Steam 没退出，已中止（可能有游戏在运行）");
+            crate::log!(
+                "{}",
+                tr!(
+                    "Steam 没退出，已中止（可能有游戏在运行）",
+                    "Steam did not exit; restart aborted (a game may be running)"
+                )
+            );
             return;
         }
         for p in rest {
@@ -484,7 +512,7 @@ pub fn restart_blocking() {
     }
     std::thread::sleep(std::time::Duration::from_millis(1200));
     launch_steam(&exe);
-    crate::log!("Steam 已重启");
+    crate::log!("{}", tr!("Steam 已重启", "Steam restarted"));
 }
 
 #[allow(dead_code)]

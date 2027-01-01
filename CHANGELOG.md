@@ -22,11 +22,12 @@
   - 注入后通过 `GET_HOOKS` 校验钩子实时状态（含 `check=2` 兼容判定与未就绪重试）
   - cpui 暗色界面、Win32 托盘、一键重启 Steam、`steam.cfg` 禁止更新、开机自启
   - 回退 DLL 命名（`FamilyNext.<16位hex>.dll`）与启动清理
-  - 配置 `%LOCALAPPDATA%\FamilyNext\config.ini`
+  - 配置 `%LOCALAPPDATA%\FamilyNext\config.ini`（新增 `Language=auto|zh|en`）
+  - 中英双语界面与日志：启动时跟随系统 UI 语言自动切换（`FAMILYNEXT_LANG=zh|en` 可覆盖）
 - **工程**
   - Cargo workspace：`crates/payload` + `crates/loader`，统一 2.0.0 版本与 release profile
-  - 32 + 6 项单元测试（含真实 `steamclient64.dll` 特征码回归）
+  - 32 + 11 项单元测试（含真实 `steamclient64.dll` 特征码回归）
   - `build.bat`、`scripts/verify.ps1`、GitHub Actions（fmt / clippy / test / 校验 / Release）
-  - 文档：README（功能与原理）、`docs/PROTOCOL.md`、`docs/ARCHITECTURE.md`
+  - 文档：README（功能与原理）提供 6 种语言版本（简体中文 / English / 繁體中文 / 日本語 / 한국어 / Русский）、`docs/PROTOCOL.md`、`docs/ARCHITECTURE.md`
   - 许可证：整个项目（含 `FamilyNext.dll` 载荷源码）以 **MIT** 完全开源
   - Release 同时提供独立 `FamilyNext.dll` 与 `FamilyNext.exe`

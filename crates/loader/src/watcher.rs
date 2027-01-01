@@ -133,10 +133,18 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
                 if gone || other_ready {
                     return;
                 }
-                crate::log!("PID {} 等 {} 超时", pid, cfg.require_module);
+                crate::log!(
+                    "{}",
+                    crate::trf!(
+                        "PID {} 等 {} 超时",
+                        "PID {} timed out waiting for {}",
+                        pid,
+                        cfg.require_module
+                    )
+                );
                 app().set_hook(HookState::Failed {
                     pid,
-                    why: "等待模块超时".into(),
+                    why: crate::tr!("等待模块超时", "Timed out waiting for the module").into(),
                 });
                 return;
             }
@@ -150,7 +158,14 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
     let t_module = Instant::now();
 
     if payload_present(pid) {
-        crate::log!("PID {} 已解锁，跳过", pid);
+        crate::log!(
+            "{}",
+            crate::trf!(
+                "PID {} 已解锁，跳过",
+                "PID {} already unlocked, skipping",
+                pid
+            )
+        );
         app().set_hook(HookState::Ready { pid, latency_ms: 0 });
         return;
     }
@@ -160,7 +175,15 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
     match res {
         Ok(_) => {}
         Err(msg) => {
-            crate::log!("PID {} 注入失败：{}", pid, msg);
+            crate::log!(
+                "{}",
+                crate::trf!(
+                    "PID {} 注入失败：{}",
+                    "PID {} injection failed: {}",
+                    pid,
+                    msg
+                )
+            );
             app().set_hook(HookState::Failed { pid, why: msg });
             return;
         }
@@ -168,8 +191,15 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
 
     std::thread::sleep(Duration::from_millis(150));
     if !payload_present(pid) {
-        let why = "注入后未找到模块".to_string();
-        crate::log!("PID {} 注入后未找到模块", pid);
+        let why = crate::tr!("注入后未找到模块", "Module not found after injection").to_string();
+        crate::log!(
+            "{}",
+            crate::trf!(
+                "PID {} 注入后未找到模块",
+                "PID {} module not found after injection",
+                pid
+            )
+        );
         app().set_hook(HookState::Failed { pid, why });
         return;
     }
@@ -177,13 +207,17 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
     if late {
         let age_s = age_ms / 1000;
         crate::log!(
-            "⚠ PID {} 注入偏晚（已运行 {}s），可能未生效，请重启 Steam",
-            pid,
-            age_s
+            "{}",
+            crate::trf!(
+                "⚠ PID {} 注入偏晚（已运行 {}s），可能未生效，请重启 Steam",
+                "⚠ PID {} injected late (running for {} s); it may not take effect, please restart Steam",
+                pid,
+                age_s
+            )
         );
         app().set_hook(HookState::Late { pid, age_s });
         if cfg.auto_restart_on_late_inject {
-            crate::log!("自动重启 Steam");
+            crate::log!("{}", crate::tr!("自动重启 Steam", "Auto-restarting Steam"));
             crate::steam::spawn_restart();
         }
         return;
@@ -195,8 +229,15 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
         return;
     }
     if !wait_pipe(&full, cfg.ready_timeout_ms) {
-        let why = "hook 未就绪".to_string();
-        crate::log!("PID {} 注入后 hook 未就绪，请重启 Steam", pid);
+        let why = crate::tr!("hook 未就绪", "Hooks not ready").to_string();
+        crate::log!(
+            "{}",
+            crate::trf!(
+                "PID {} 注入后 hook 未就绪，请重启 Steam",
+                "PID {} hooks not ready after injection, please restart Steam",
+                pid
+            )
+        );
         app().set_hook(HookState::Failed { pid, why });
         return;
     }
@@ -210,30 +251,56 @@ pub fn handle_pid(pid: u32, ct: u64, age_ms: u64, cfg: crate::config::Config) {
             spawn,
         } => {
             let note = if check == 2 {
-                "（CheckAppOwnership 由其它模块接管）"
+                crate::tr!(
+                    "（CheckAppOwnership 由其它模块接管）",
+                    " (CheckAppOwnership taken over by another module)"
+                )
             } else {
                 ""
             };
             crate::log!(
-                "已解锁 Steam · PID {} · 注入延迟 {} ms · 钩子 check={} family={} spawn={}{}",
-                pid,
-                latency_ms,
-                check,
-                family,
-                spawn,
-                note
+                "{}",
+                crate::trf!(
+                    "已解锁 Steam · PID {} · 注入延迟 {} ms · 钩子 check={} family={} spawn={}{}",
+                    "Steam unlocked · PID {} · injection latency {} ms · hooks check={} family={} spawn={}{}",
+                    pid,
+                    latency_ms,
+                    check,
+                    family,
+                    spawn,
+                    note
+                )
             );
             ensure_protection(&full, cfg.auto_enable_protection);
             app().set_hook(HookState::Ready { pid, latency_ms });
         }
         HookVerdict::NotReady { check, family } => {
-            let why = format!("钩子未就位（check={check} family={family}）");
-            crate::log!("PID {} {} · 请重启 Steam 或查看载荷日志", pid, why);
+            let why = crate::trf!(
+                "钩子未就位（check={check} family={family}）",
+                "Hooks not ready (check={check} family={family})"
+            );
+            crate::log!(
+                "{}",
+                crate::trf!(
+                    "PID {} {} · 请重启 Steam 或查看载荷日志",
+                    "PID {} {} · please restart Steam or check the payload log",
+                    pid,
+                    why
+                )
+            );
             app().set_hook(HookState::Failed { pid, why });
         }
         HookVerdict::Legacy => {
             // 载荷不响应 GET_HOOKS（如不实现该命令的 DLL）：退回「管道就绪即成功」的兼容行为
-            crate::log!("已解锁 Steam · PID {} · 注入延迟 {} ms", pid, latency_ms);
+            crate::log!(
+                "{}",
+                crate::trf!(
+                    "已解锁 Steam · PID {} · 注入延迟 {} ms",
+                    "Steam unlocked · PID {} · injection latency {} ms",
+                    pid,
+                    latency_ms
+                )
+            );
             ensure_protection(&full, cfg.auto_enable_protection);
             app().set_hook(HookState::Ready { pid, latency_ms });
         }

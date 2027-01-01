@@ -6,6 +6,7 @@ use std::sync::{Mutex, OnceLock};
 
 use crate::config::Config;
 use crate::logger::Logger;
+use crate::{tr, trf};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum HookState {
@@ -19,18 +20,23 @@ pub enum HookState {
 impl HookState {
     pub fn label(&self) -> String {
         match self {
-            HookState::Idle => "等待 Steam 启动".into(),
-            HookState::Waiting { pid } => format!("PID {pid}：等待 steamclient64.dll 加载…"),
-            HookState::Ready { pid, latency_ms: 0 } => {
-                format!("已处于解锁状态（PID {pid}）")
-            }
-            HookState::Ready { pid, latency_ms } => {
-                format!("已解锁（PID {pid}，模块出现→注入完成 {latency_ms} ms）")
-            }
-            HookState::Late { pid, age_s } => format!(
-                "需重启 Steam（PID {pid} 注入偏晚，进程已运行 {age_s} s，可能错过登录握手）"
+            HookState::Idle => tr!("等待 Steam 启动", "Waiting for Steam to start").into(),
+            HookState::Waiting { pid } => trf!(
+                "PID {pid}：等待 steamclient64.dll 加载…",
+                "PID {pid}: waiting for steamclient64.dll to load…"
             ),
-            HookState::Failed { why, .. } => format!("未成功：{why}"),
+            HookState::Ready { pid, latency_ms: 0 } => {
+                trf!("已处于解锁状态（PID {pid}）", "Already unlocked (PID {pid})")
+            }
+            HookState::Ready { pid, latency_ms } => trf!(
+                "已解锁（PID {pid}，模块出现→注入完成 {latency_ms} ms）",
+                "Unlocked (PID {pid}, module seen → injection done in {latency_ms} ms)"
+            ),
+            HookState::Late { pid, age_s } => trf!(
+                "需重启 Steam（PID {pid} 注入偏晚，进程已运行 {age_s} s，可能错过登录握手）",
+                "Steam restart required (PID {pid} injected late; process has run {age_s} s and may have missed the sign-in handshake)"
+            ),
+            HookState::Failed { why, .. } => trf!("未成功：{why}", "Not successful: {why}"),
         }
     }
     pub fn needs_restart(&self) -> bool {

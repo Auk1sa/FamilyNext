@@ -13,6 +13,15 @@
   <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="License: MIT" />
 </p>
 
+<p align="center">
+  <strong>简体中文</strong> ·
+  <a href="README.en.md">English</a> ·
+  <a href="README.zh-TW.md">繁體中文</a> ·
+  <a href="README.ja.md">日本語</a> ·
+  <a href="README.ko.md">한국어</a> ·
+  <a href="README.ru.md">Русский</a>
+</p>
+
 **让家庭成员可以同时在线玩同一个共享游戏。** 单个 `FamilyNext.exe` 双击即用：自动把解锁内核注入 Steam 进程，从「授权判定、网络报文、传输层」三个层面协同解除家庭共享限制；托盘常驻、状态自检、一键重启 Steam，不需要安装 Python、VC 运行库或任何其他组件。
 
 > **完全开源（MIT）**：加载器（`crates/loader`）与解锁内核（`crates/payload`，即 `FamilyNext.dll` 的全部源码）都在本仓库中，采用同一 MIT 许可证，不依赖任何闭源二进制组件。
@@ -53,10 +62,11 @@
 - 🚀 **抢在登录前注入**：监视 `steam.exe`，`steamclient64.dll` 一加载立刻注入（实测 9–12 ms）
 - 🔔 **迟到注入会提醒**：对已运行较久的 Steam 注入时，状态条明确提示「需重启 Steam」，不再假装成功；可选自动重启
 - 🖥️ **原生小界面 + 托盘常驻**：cpui 即时模式暗色 UI、三个开关卡片、实时日志面板、一键重启 Steam
+- 🌐 **中英双语界面与日志**：界面与日志文案内置中文 / 英文两套，启动时跟随系统 UI 语言自动切换（中文系统用中文，其余用英文）；可用环境变量 `FAMILYNEXT_LANG=zh|en` 或 `config.ini` 的 `Language=` 手动覆盖
 - 🚫 **禁止 Steam 更新**：写入 `steam.cfg`（正确处理只读文件与提权），防止客户端更新导致特征码失效
 - 🧩 **单文件自包含**：解锁载荷、图标、版本信息全部内嵌进 `FamilyNext.exe`；同时提供独立 `FamilyNext.dll` 构建产物
 - 📖 **完全开源（MIT）**：加载器与解锁内核（`FamilyNext.dll`）全部源码公开，同一许可证、同一仓库，可自由审计、修改与分发
-- 🛠️ **工程化**：Cargo workspace、32 + 6 项单元测试、真实 `steamclient64.dll` 特征码回归测试、GitHub Actions（fmt / clippy / test / 校验 / 发布）
+- 🛠️ **工程化**：Cargo workspace、32 + 11 项单元测试、真实 `steamclient64.dll` 特征码回归测试、GitHub Actions（fmt / clippy / test / 校验 / 发布）
 
 ---
 
@@ -331,7 +341,8 @@ trampoline（同页 +0x10）: 重定位后的原序言指令… + FF 25 00 00 00
 - **回退 DLL 名**：`%LOCALAPPDATA%\FamilyNext\FamilyNext.dll` 被正在运行的 Steam 进程占用时，改写为内容哈希后缀的 `FamilyNext.<16位hex>.dll` 并注入；模块检测同时识别两种名字，启动时清理不再被占用的回退文件；
 - **一键重启 Steam**：`steam.exe -shutdown` → 等 `ShutdownTimeoutMs` →（可选强杀）→ 重新拉起；被自己拉起的辅助进程会加入忽略集合，不当作注入目标；
 - **禁止更新**：写 / 删 `steam.cfg`，正确处理只读属性；无权限时通过 `--set-cfg 0|1` 提权辅助实例完成；
-- **界面**：cpui 即时模式 UI（暗色主题）+ 原生 Win32 托盘图标；任何线程通过 Waker 唤醒重绘。
+- **界面**：cpui 即时模式 UI（暗色主题）+ 原生 Win32 托盘图标；任何线程通过 Waker 唤醒重绘；
+- **界面语言**：启动时按系统 UI 语言在中文 / 英文间自动切换；`FAMILYNEXT_LANG`（`zh` / `en`）优先于 `config.ini` 的 `Language=auto|zh|en`，最后才回落到系统语言。
 
 ### 10. 与 OpenSteamTool 内核完美兼容
 
@@ -395,6 +406,7 @@ FamilyNext/
             ├── sys.rs              # 进程 / 模块 / PEB 读取、路径工具
             ├── ui.rs               # cpui 界面
             ├── tray.rs             # Win32 托盘图标与菜单
+            ├── i18n.rs             # 中英双语：语言选择（环境变量 / config.ini / 系统 UI 语言）与 tr!/trf! 宏
             ├── logger.rs           # 线程安全日志（内存 + 文件）
             └── icon.rs             # 窗口 / 托盘图标加载
 ```
@@ -447,7 +459,7 @@ cargo build --release -p familynext
 |---|---|
 | `cargo fmt --all -- --check` | 格式检查 |
 | `cargo clippy --workspace --all-targets --release -- -D warnings` | 全工作区 lint，零告警 |
-| `cargo test --workspace --release` | **38 项**测试：载荷 32 项 + 加载器 6 项 |
+| `cargo test --workspace --release` | **43 项**测试：载荷 32 项 + 加载器 11 项 |
 
 载荷测试覆盖：
 
@@ -460,7 +472,7 @@ cargo build --release -p familynext
 - 管道命令解析 / 状态与错误应答；
 - **真实 `steamclient64.dll` 回归**（`real_steamclient_patterns`）：自动读取 `C:\Program Files (x86)\Steam\steamclient64.dll`（不存在则跳过；也可用 `FAMILYNEXT_STEAMCLIENT` 指定路径），验证六个钩子目标与 SETL 配对全部唯一定位。
 
-加载器测试覆盖：管道路径归一化、`GET_HOOKS` 应答解析与 `HookVerdict` 判定（含 `check=2` 兼容与 `check=1 family=0` 中间态）、`ReadyPipe` 非法值迁移并回写、合法值不改写、默认模板往返。
+加载器测试覆盖：管道路径归一化、`GET_HOOKS` 应答解析与 `HookVerdict` 判定（含 `check=2` 兼容与 `check=1 family=0` 中间态）、`ReadyPipe` 非法值迁移并回写、合法值不改写、默认模板往返、中英语言选择（标签解析、系统语言映射、环境变量 / 配置 / 系统优先级、`tr!` / `trf!` 随语言切换）与 `Language` 键解析。
 
 `scripts/verify.ps1` 校验：DOS/PE 头、x64 架构、`.rsrc` 资源段存在、内嵌 DLL 字节完整、二进制中不含历史遗留名称、输出大小与 SHA256。
 

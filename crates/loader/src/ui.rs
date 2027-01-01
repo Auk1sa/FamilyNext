@@ -93,10 +93,16 @@ impl FamilyUi {
                     crate::config::save_inject_enabled(&app().data_dir.join("config.ini"), on);
                     if on {
                         crate::steam::ensure_registry_state(true);
-                        crate::log!("解锁：开");
+                        crate::log!("{}", crate::tr!("解锁：开", "Unlock: on"));
                         crate::watcher::spawn_inject_now();
                     } else {
-                        crate::log!("解锁：关（重启 Steam 后卸载）");
+                        crate::log!(
+                            "{}",
+                            crate::tr!(
+                                "解锁：关（重启 Steam 后卸载）",
+                                "Unlock: off (unloaded after restarting Steam)"
+                            )
+                        );
                     }
                 }
                 1 => crate::steam::set_autostart(on),
@@ -105,7 +111,10 @@ impl FamilyUi {
                     std::thread::spawn(move || {
                         let cfg = app().cfg();
                         let Some(path) = crate::steam::steam_cfg_path(&cfg) else {
-                            crate::log!("找不到 Steam 目录");
+                            crate::log!(
+                                "{}",
+                                crate::tr!("找不到 Steam 目录", "Steam directory not found")
+                            );
                             set_cfg_block(!want);
                             return;
                         };
@@ -113,9 +122,17 @@ impl FamilyUi {
                             Ok(()) => want,
                             Err(err) => {
                                 crate::log!(
-                                    "{} steam.cfg 失败（{}），尝试提权",
-                                    if want { "写入" } else { "移除" },
-                                    err
+                                    "{}",
+                                    crate::trf!(
+                                        "{} steam.cfg 失败（{}），尝试提权",
+                                        "Failed to {} steam.cfg ({}), trying elevation",
+                                        if want {
+                                            crate::tr!("写入", "write")
+                                        } else {
+                                            crate::tr!("移除", "remove")
+                                        },
+                                        err
+                                    )
                                 );
                                 crate::steam::run_elevated(if want {
                                     "--set-cfg 1"
@@ -127,14 +144,26 @@ impl FamilyUi {
                             }
                         };
                         if now != want {
-                            crate::log!("未能修改 steam.cfg（文件被占用或拒绝访问）");
+                            crate::log!(
+                                "{}",
+                                crate::tr!(
+                                    "未能修改 steam.cfg（文件被占用或拒绝访问）",
+                                    "Could not modify steam.cfg (file in use or access denied)"
+                                )
+                            );
                         } else {
                             crate::log!(
                                 "{}",
                                 if want {
-                                    "已禁止 Steam 更新（重启 Steam 生效）"
+                                    crate::tr!(
+                                        "已禁止 Steam 更新（重启 Steam 生效）",
+                                        "Steam updates blocked (takes effect after restarting Steam)"
+                                    )
                                 } else {
-                                    "已恢复 Steam 更新（重启 Steam 生效）"
+                                    crate::tr!(
+                                        "已恢复 Steam 更新（重启 Steam 生效）",
+                                        "Steam updates restored (takes effect after restarting Steam)"
+                                    )
                                 }
                             );
                         }
@@ -207,7 +236,12 @@ impl App for FamilyUi {
                 .children(|ui| {
                     ui.column().gap(2).children(|ui| {
                         ui.heading("Family Next");
-                        ui.text("Steam 家庭库解锁").muted().text_sm();
+                        ui.text(crate::tr!(
+                            "Steam 家庭库解锁",
+                            "Steam family library unlocker"
+                        ))
+                        .muted()
+                        .text_sm();
                     });
                     ui.badge("V2.0 Rust").primary();
                 });
@@ -233,7 +267,8 @@ impl App for FamilyUi {
                     ui.text(&status).text_sm().font_medium();
                 });
                 if needs_restart {
-                    ui.badge("需要重启 Steam").danger();
+                    ui.badge(crate::tr!("需要重启 Steam", "Steam restart required"))
+                        .danger();
                 }
             });
 
@@ -252,24 +287,33 @@ impl App for FamilyUi {
                 setting_row(
                     ui,
                     &mut self.sw[0],
-                    "解锁家庭库",
-                    "注入内置 DLL，激活家庭共享库",
+                    crate::tr!("解锁家庭库", "Unlock family library"),
+                    crate::tr!(
+                        "注入内置 DLL，激活家庭共享库",
+                        "Inject the embedded DLL to activate family sharing"
+                    ),
                     false,
                 );
                 ui.separator();
                 setting_row(
                     ui,
                     &mut self.sw[1],
-                    "随 Steam 启动解锁",
-                    "开机后台守候，Steam 一起来就解锁",
+                    crate::tr!("随 Steam 启动解锁", "Unlock when Steam starts"),
+                    crate::tr!(
+                        "开机后台守候，Steam 一起来就解锁",
+                        "Wait in the background and unlock as soon as Steam starts"
+                    ),
                     !unlock_on,
                 );
                 ui.separator();
                 setting_row(
                     ui,
                     &mut self.sw[2],
-                    "禁止 Steam 更新",
-                    "写入 steam.cfg，阻止客户端更新检查",
+                    crate::tr!("禁止 Steam 更新", "Block Steam updates"),
+                    crate::tr!(
+                        "写入 steam.cfg，阻止客户端更新检查",
+                        "Write steam.cfg to stop client update checks"
+                    ),
                     false,
                 );
             });
@@ -280,10 +324,17 @@ impl App for FamilyUi {
                 .items_center()
                 .justify_between()
                 .children(|ui| {
-                    ui.text("运行日志").muted().text_sm().font_medium();
+                    ui.text(crate::tr!("运行日志", "Activity log"))
+                        .muted()
+                        .text_sm()
+                        .font_medium();
                     ui.row().gap(8).items_center().children(|ui| {
                         if ui
-                            .button(if busy { "重启中…" } else { "重启 Steam" })
+                            .button(if busy {
+                                crate::tr!("重启中…", "Restarting…")
+                            } else {
+                                crate::tr!("重启 Steam", "Restart Steam")
+                            })
                             .small()
                             .outline()
                             .disabled(busy)
@@ -291,7 +342,12 @@ impl App for FamilyUi {
                         {
                             crate::steam::spawn_restart();
                         }
-                        if ui.button("打开日志").small().outline().clicked() {
+                        if ui
+                            .button(crate::tr!("打开日志", "Open log"))
+                            .small()
+                            .outline()
+                            .clicked()
+                        {
                             open_log();
                         }
                     });

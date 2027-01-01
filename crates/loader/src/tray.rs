@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::mpsc::Sender;
 
-use windows::core::w;
+use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Shell::{
@@ -88,11 +88,15 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
                 WM_LBUTTONDBLCLK | WM_LBUTTONUP => send(TrayMsg::Show),
                 WM_RBUTTONUP => {
                     if let Ok(m) = CreatePopupMenu() {
-                        let _ = AppendMenuW(m, MF_STRING, 1, w!("显示主界面"));
-                        let _ = AppendMenuW(m, MF_SEPARATOR, 0, w!(""));
-                        let _ = AppendMenuW(m, MF_STRING, 3, w!("打开日志"));
-                        let _ = AppendMenuW(m, MF_SEPARATOR, 0, w!(""));
-                        let _ = AppendMenuW(m, MF_STRING, 4, w!("退出程序"));
+                        let show = to_wide(crate::tr!("显示主界面", "Show main window"));
+                        let open_log = to_wide(crate::tr!("打开日志", "Open log"));
+                        let exit = to_wide(crate::tr!("退出程序", "Exit"));
+                        let sep = to_wide("");
+                        let _ = AppendMenuW(m, MF_STRING, 1, PCWSTR(show.as_ptr()));
+                        let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR(sep.as_ptr()));
+                        let _ = AppendMenuW(m, MF_STRING, 3, PCWSTR(open_log.as_ptr()));
+                        let _ = AppendMenuW(m, MF_SEPARATOR, 0, PCWSTR(sep.as_ptr()));
+                        let _ = AppendMenuW(m, MF_STRING, 4, PCWSTR(exit.as_ptr()));
                         let mut pt = POINT::default();
                         let _ = GetCursorPos(&mut pt);
                         let _ = SetForegroundWindow(hwnd);
